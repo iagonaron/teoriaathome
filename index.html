@@ -15662,7 +15662,7 @@ function __grados_marker__(){}
      los que cambiaron en la cesta. PP.ficha es el modelo del 1.er grupo y PP.ex.B el del 2.º: mismo tipo y orden,
      enlazados por _exId; cada ejercicio del 2.º se crea regenerando el del 1.º (sin repetir casos). «↻» cambia solo ese
      ejercicio de ese grupo; «✕» lo quita de los dos (y de la cesta). «💾 Guardar examen» escribe en
-     EXÁMENES/<T> <curso>/4GE/IMPRIMIR (núcleo común: ExamenCore). No envía nada ni toca Supabase.
+     EXÁMENES/4GE EXÁMENES/<T>/<2026-2027>/IMPRIMIR (núcleo común: ExamenCore). No envía nada ni toca Supabase.
      Para quitarlo: borrar este bloque, la línea «examen» de autoApertura y las dos líneas «PP.__ex…» de tituloFicha /
      construirPDF.
      ============================================================ */
@@ -15784,7 +15784,7 @@ function __grados_marker__(){}
     } finally { PP.ficha=A; PP.__exTitulo=null; PP.__exPar=false; }
     fich.push({ nombre:'teoria.json', blob:new Blob([JSON.stringify(exEstado())], {type:'application/json'}) });
     const modo=await ExamenCore.entregar(dir, fich, C);
-    const ruta=C.trim+' '+C.curso+' › '+C.grado+' › IMPRIMIR';
+    const ruta=C.grado+' EXÁMENES › '+C.trim+' › '+String(C.curso||'').replace(/^(\d{4})-(\d{2})$/,function(m,a){ return a+'-'+(+a+1); })+' › IMPRIMIR';
     ExamenCore.toast(modo==='carpeta' ? ('✓ Examen guardado en EXÁMENES › '+ruta+' (4.º A y 4.º B).')
                                       : ('✓ Examen descargado (5 ficheros). Para que se guarde solo en EXÁMENES › '+ruta+', elige la carpeta con 📁.'), 8000);
   }
@@ -20562,7 +20562,7 @@ html body .ivg-caja .ivg-cara .pad{-webkit-backdrop-filter:none!important;backdr
    ------------------------------------------------------------
    ?panel=profesor&examen=1T&curso=2026-27 → el generador compone el examen de teoría con UN MODELO POR GRUPO
    (GE: 4.º A / 4.º B · GP: 2.º GP C / 2.º GP F) y «💾 Guardar examen» escribe en la carpeta
-   EXÁMENES/<T> <curso>/<GRADO>/IMPRIMIR: teoria-<grupo>.pdf, teoria-<grupo>-solucion.pdf y teoria.json.
+   EXÁMENES/<GRADO> EXÁMENES/<T>/<2026-2027>/IMPRIMIR (30-nov) : teoria-<grupo>.pdf, teoria-<grupo>-solucion.pdf y teoria.json.
    La carpeta EXÁMENES se elige UNA vez con «📁» (File System Access; el acceso queda en IndexedDB, como en
    fichas-carpeta.js pero con su propia base «examenes-carpeta»). Sin la API o sin carpeta: se descargan los ficheros.
    No envía nada a los alumnos ni toca Supabase. Para quitarlo: borrar este <script> y el bloque «MODO EXAMEN» de la app.
@@ -20607,10 +20607,16 @@ html body .ivg-caja .ivg-cara .pad{-webkit-backdrop-filter:none!important;backdr
     _h=h; await guardarH(h);
     return h;
   }
+  /* (30-nov-2026, Iago: «prefiero guardarlos en CMUS/EXÁMENES… y que cada trimestre pueda crear esa carpeta»)
+     Ruta nueva, la de sus exámenes de siempre: EXÁMENES/<GRADO> EXÁMENES/<T>/<2026-2027>/IMPRIMIR.
+     La carpeta del curso (y la del trimestre) se crean solas al guardar. Vale elegir EXÁMENES o su carpeta de encima. */
+  function cursoLargo(c){ var m=/^(\d{4})-(\d{2})$/.exec(String(c||'')); return m ? (m[1]+'-'+(+m[1]+1)) : String(c||''); }
+  function rutaTxt(cfg){ return cfg.grado+' EXÁMENES › '+cfg.trim+' › '+cursoLargo(cfg.curso)+' › IMPRIMIR'; }
   async function dirImprimir(cfg, crear){
     var h=await handle(); if(!h) return null;
-    var d=await hijo(h, cfg.trim+' '+cfg.curso, crear); if(!d) return null;
-    d=await hijo(d, cfg.grado, crear); if(!d) return null;
+    var g=(norm(h.name)===norm(cfg.grado+' EXÁMENES')) ? h : await hijo(h, cfg.grado+' EXÁMENES', crear); if(!g) return null;
+    var t=await hijo(g, cfg.trim, crear); if(!t) return null;
+    var d=await hijo(t, cursoLargo(cfg.curso), crear); if(!d) return null;
     return await hijo(d, 'IMPRIMIR', crear);
   }
   async function escribir(dir, nombre, blob){
@@ -20664,13 +20670,13 @@ html body .ivg-caja .ivg-cara .pad{-webkit-backdrop-filter:none!important;backdr
     css();
     var w=document.createElement('div'); w.className='exc-bar';
     var bC=document.createElement('button'); bC.type='button'; bC.className=o.cls+' exc-ico'; bC.textContent='📁';
-    bC.title='Carpeta EXÁMENES (se elige una vez; dentro se usa '+o.cfg.trim+' '+o.cfg.curso+' › '+o.cfg.grado+' › IMPRIMIR)';
+    bC.title='Carpeta EXÁMENES (se elige una vez; dentro se usa '+rutaTxt(o.cfg)+')';
     var est=document.createElement('span'); est.className='exc-est';
     var bA=document.createElement('button'); bA.type='button'; bA.className=o.cls; bA.hidden=true;
     var bG=document.createElement('button'); bG.type='button'; bG.className=o.clsPrim; bG.textContent='💾 Guardar examen';
     w.appendChild(bC); w.appendChild(est); w.appendChild(bA); w.appendChild(bG);
     host.appendChild(w);
-    var ruta=o.cfg.trim+' '+o.cfg.curso+' › '+o.cfg.grado+' › IMPRIMIR';
+    var ruta=rutaTxt(o.cfg);
     async function refrescar(){
       bA.hidden=true;
       if(!soportado){ est.textContent='sin carpeta (este navegador descarga los ficheros)'; return; }
