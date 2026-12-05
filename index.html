@@ -15,8 +15,12 @@ if(window.Sentry && !/^(localhost|127\.0\.0\.1)$/.test(location.hostname)){
     initialScope:{ tags:{ app:'teoriaathome' } },
     ignoreErrors:['ResizeObserver loop','Non-Error promise rejection','AbortError','Load failed','NetworkError','Failed to fetch'],
     beforeSend:function(ev){
-      try{ var s=(JSON.parse(localStorage.getItem('lmeav_session')||localStorage.getItem('lmpro_session')||'null')||window.__LM_SES||null); if(s&&s.id){ ev.tags=ev.tags||{}; ev.tags.cuenta=String(s.id); } }catch(e){}
-      try{ if(!(ev.tags&&ev.tags.cuenta)){ var q=new URLSearchParams(location.search); var c=q.get('cuenta')||String(q.get('revision')||'').split(':')[1]||''; if(/^[0-9a-f-]{36}$/i.test(c)){ ev.tags=ev.tags||{}; ev.tags.cuenta=c; } } }catch(e){}   /* en Teoría la cuenta viene en el enlace */
+      /* (5-dic-2026, Iago, protección de datos) el aviso de errores NO lleva ningún dato de la cuenta: ni su identificador ni lo que venga en la dirección de la página */
+      try{ var lmQ=function(u){ return typeof u==='string' ? u.split('?')[0].split('#')[0] : u; };
+        if(ev.tags){ delete ev.tags.cuenta; delete ev.tags.estado; }
+        if(ev.request){ ev.request.url=lmQ(ev.request.url); delete ev.request.query_string; delete ev.request.cookies; if(ev.request.headers){ delete ev.request.headers.Referer; delete ev.request.headers.referer; } }
+        (ev.breadcrumbs||[]).forEach(function(b){ if(b&&b.data){ ['url','from','to'].forEach(function(k){ if(b.data[k]) b.data[k]=lmQ(b.data[k]); }); } });
+      }catch(e){}
       try{ var tapa=function(u){ return String(u==null?'':u).replace(/([?&#](?:s|secreto|p_secreto|token|tok)=)[^&#]*/gi,'$1***'); };   /* el secreto del profesor (?s=) no sale nunca */
         if(ev.request){ if(ev.request.url) ev.request.url=tapa(ev.request.url); if(typeof ev.request.query_string==='string') ev.request.query_string=tapa('?'+ev.request.query_string).slice(1); if(ev.request.headers&&ev.request.headers.Referer) ev.request.headers.Referer=tapa(ev.request.headers.Referer); }
         (ev.breadcrumbs||[]).forEach(function(b){ if(b&&b.data){ ['url','from','to'].forEach(function(x){ if(b.data[x]) b.data[x]=tapa(b.data[x]); }); } if(b&&b.message) b.message=tapa(b.message); }); }catch(e){}
