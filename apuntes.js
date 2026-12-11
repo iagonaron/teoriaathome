@@ -1021,6 +1021,23 @@
      (fichas) y la sesión antigua en este mismo origen.
      ===================================================================== */
   var KEY_C = 'apx_cuenta_'+TEMA, KEY_OK='apx_ok_'+TEMA;
+  /* (7-dic-2026, SEGURIDAD · PASE DE CURSO, decisiones 359–363 y 380) Con las cuentas de alumnos en stand-by, el portal manda
+     «&pase=<16 cifras de la huella>» a quien tiene el pase del curso guardado en su aparato. Vale como «alumno validado» para ver
+     apuntes y vídeos SIN preguntar nada a la nube. Con '' el curso está apagado y todo va como antes. Las cuentas del profesor
+     siguen por el camino de siempre (#c=<id>). Quitarlo: borrar este bloque y los «pv» de comprobar(). */
+  var PASE_OK = {gp:'4ff4097af0f4c513', ge:'4093679f5000e2dd'}, KEY_P='apx_pase_'+TEMA;
+  function paseValido(){
+    if(!PASE_OK[TEMA]) return false;
+    try{
+      var h0=location.hash||'', m=/[#&]pase=([0-9a-f]{16})/i.exec(h0);
+      if(m){
+        localStorage.setItem(KEY_P, m[1].toLowerCase());
+        var h=h0.replace(/([#&])pase=[0-9a-f]{16}/i,'$1').replace(/&&/g,'&').replace(/[#&]+$/,'').replace(/^#&/,'#');
+        history.replaceState(history.state, '', location.pathname+location.search+h);
+      } else if(/[#&]c=-/.test(h0)){ localStorage.removeItem(KEY_P); }   /* el portal dice: invitado */
+      return localStorage.getItem(KEY_P)===PASE_OK[TEMA];
+    }catch(e){ return false; }
+  }
   var TESTERS = ['iago gonzalez tester','iago gonzalez protester','iago gonzalez pro tester'];
   function norm(s){ return String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/\s+/g,' ').trim(); }
   function cuentaGuardada(){
@@ -1042,9 +1059,10 @@
   }
   /* cb({validado, tester}) */
   function comprobar(cb){
-    var c=cuentaGuardada(); if(!c){ cb({validado:false, tester:false}); return; }
+    var pv=paseValido();   /* antes que la cuenta: los dos van en el mismo «#» */
+    var c=cuentaGuardada(); if(!c){ cb({validado:pv, tester:false}); return; }
     /* caché de 12 h para no preguntar en cada carga */
-    try{ var k=JSON.parse(localStorage.getItem(KEY_OK)||'null'); if(k && k.c===c && (Date.now()-k.t)<12*3600e3 && k.v!=null){ cb({validado:!!k.v, tester:!!k.te}); return; } }catch(e){}
+    try{ var k=JSON.parse(localStorage.getItem(KEY_OK)||'null'); if(k && k.c===c && (Date.now()-k.t)<12*3600e3 && k.v!=null){ cb({validado:!!k.v||pv, tester:!!k.te}); return; } }catch(e){}
     var URL_SB='https://woiptkyrxkbpnvioypit.supabase.co';
     var ANON='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6IndvaXB0a3lyeGticG52aW95cGl0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzY0NzI2ODYsImV4cCI6MjA5MjA0ODY4Nn0.B2nKgj5rD0rkdLeMIrd9KgD8lUPWsBT4Y7aCtmnvbjA';
     fetch(URL_SB+'/rest/v1/rpc/suite_estado_cuenta',{method:'POST',headers:{'Content-Type':'application/json','apikey':ANON,'Authorization':'Bearer '+ANON},body:JSON.stringify({p_id:c})})
@@ -1053,8 +1071,8 @@
         var v = !!(d && d.ok && d.estado==='validado');
         var te = v && TESTERS.indexOf(norm(d.nombre))>=0;
         try{ localStorage.setItem(KEY_OK, JSON.stringify({c:c, v:v, te:te, t:Date.now()})); }catch(e){}
-        cb({validado:v, tester:te});
-      }).catch(function(){ cb({validado:false, tester:false}); });
+        cb({validado:v||pv, tester:te});
+      }).catch(function(){ cb({validado:pv, tester:false}); });
   }
 
   /* =====================================================================
